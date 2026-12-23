@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Motor protection | Rotor replay</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f0f4f6;color:#163245;font:15px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1090px;margin:22px auto;padding:0 20px}header,nav,.row,footer{display:flex;flex-wrap:wrap;align-items:center;gap:9px}
+header,footer{justify-content:space-between}small{letter-spacing:.14em;font-weight:750;color:#176955}
+h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.04em;margin:10px 0 2px}p{margin:0 0 15px;color:#476174}
+a{color:#126184;text-underline-offset:3px}button{font:inherit;font-size:14px;cursor:pointer;background:white;color:#194059;border:1px solid #b8ccd6;border-radius:8px;padding:8px 14px}
+button[aria-pressed=true],button:hover{background:#14374d;color:white}
+section{padding:18px;margin:14px 0;background:white;border:1px solid #d6e0e6;border-radius:14px}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:9px}
+.grid div{padding:10px 13px;background:#edf3f6;border-radius:8px;color:#456278;font-size:13px}
+strong{display:block;font-size:clamp(18px,2.2vw,23px);color:#132f40}
+#state[data-trip="1"]{color:#ac3913}
+svg{display:block;width:100%;cursor:crosshair;font:14px system-ui;fill:#486273}
+input{width:80%;margin:0 3% 12px 17%;accent-color:#0b725f}
+#note{padding:12px 14px;background:#e6f4f1;color:#155948;border-radius:8px;margin:12px 0 0}
+.row{justify-content:space-between;font-size:14px;color:#476174}footer{font-size:13px;color:#496578}
+@media(max-width:700px){.grid{grid-template-columns:repeat(2,1fr)}main{padding:0 10px}section{padding:10px}.scroll{overflow:auto}.scope{min-width:680px}button{font-size:13px;padding:7px 9px}}
+</style>
+<main>
+<header><small>PHASE 05 &nbsp; / &nbsp; MOTOR PROTECTION</small><nav><a href="demo.html">Three-phase replay</a> · <a href="thermal.html">Thermal replay</a> · <a href="electrical.html">Electrical replay</a></nav></header>
+<h1>Startup or stalled rotor?</h1>
+<p>Both starts draw 40 A. Compare shaft speed and current to see which motor accelerates.</p>
+<nav id="tabs" aria-label="Select a simulation"></nav>
+<section>
+<div class="grid">
+<div>Interval end<strong id="time"></strong></div>
+<div>Drive state<strong id="state"></strong></div>
+<div>Speed<strong id="speed"></strong></div>
+<div>Current<strong id="amps"></strong></div>
+<div>First cause<strong id="cause"></strong></div>
+</div>
+<div class="scroll"><div class="scope">
+<svg id="chart" viewBox="0 0 960 356" role="img" aria-label="Shaft speed, interval current and low-speed timer over 2500 milliseconds"></svg>
+<input id="slider" type="range" min="0" max="249" value="0" aria-label="Select a 10 millisecond sample">
+</div></div>
+<div class="row"><nav id="jump" aria-label="Select an event"></nav><span id="readout"></span></div>
+<div id="note" aria-live="polite"></div>
+</section>
+<footer><span>Simulated plant · 10 ms steps · Current at interval start, speed at interval end. A trip cuts power on the next tick.</span><a href="rotor.csv" download>Export all three runs</a></footer>
+</main>
+<script>
+const data=/*DATA*/null;
+const el=id=>document.getElementById(id),chart=el("chart"),slider=el("slider");
+const topics=Object.keys(data), buttons=[];
+const events=[[[10,"Start"],[100,"Acceleration"],[440,"Running"],[2500,"Steady speed"]],
+ [[10,"Start"],[240,"Before trip"],[250,"Trip"],[260,"Cutoff"]],
+ [[1500,"Before jam"],[1520,"Rotor stopped"],[1570,"Trip"],[1580,"Cutoff"]]];
+let rows,selected;
+const X=ms=>164+ms*770/2500;
+function show(i){
+ const r=rows[i];slider.value=i;
+ el("time").textContent=r.end_ms+" ms";
+ el("state").textContent=["Off","Starting","Running","Tripped"][r.mode];
+ el("state").dataset.trip=r.mode===3?"1":"0";
+ el("speed").textContent=r.rpm+" rpm";
+ el("amps").textContent=(r.current_ma/1000).toFixed(2)+" A";
+ el("cause").textContent=({0:"None",8:"Blocked",16:"Jam"})[r.first]||"Other";
+ el("cursor").setAttribute("transform","translate("+X(r.end_ms)+" 0)");
+ el("readout").textContent="Timer "+r.lock_ms+" ms · Winding "+r.temperature_c.toFixed(2)+" °C";
+ el("note").textContent=[
+ "The shaft accelerates above 150 rpm, clearing the stall timer. At 440 ms it reaches the 1,350 rpm running threshold. Current settles near 8 A.",
+ "The shaft stays at zero rpm under load. Current remains at 40 A for 250 ms, so the controller latches a blocked start.",
+ "The brake load rises at 1,500 ms. The rotor stops by 1,520 ms. Six consecutive qualifying samples trigger a jam at 1,570 ms, 70 ms after the load change."
+ ][selected];
+}
+function select(k){
+ selected=k;rows=data[topics[k]];
+ buttons.forEach((b,i)=>b.setAttribute("aria-pressed",String(i===k)));
+ const maxTimer=k===2?60:250;
+ let svg="";
+ for(let ms=0;ms<=2500;ms+=250){
+  svg+='<path stroke="#dfE8ed" d="M'+X(ms)+' 14V316"/><text x="'+X(ms)+'" y="339" text-anchor="middle">'+ms+'</text>';
+ }
+ svg+='<text x="8" y="339">Time (ms)</text>';
+ const lines=[["rpm","Shaft speed","1,350 rpm run",1600,1350,"#08776b"],["current_ma","Current","24 A lock limit",45000,24000,"#1c60ae"],["lock_ms","Stall timer",k===2?"60 ms jam":"250 ms block",maxTimer*1.1,maxTimer,"#a84d1b"]];
+ lines.forEach(([key,label,unit,top,ref,color],j)=>{
+  const base=102+104*j,Y=v=>base-82*v/top;
+  svg+='<text x="8" y="'+(base-43)+'" style="fill:'+color+';font-weight:700">'+label+'</text><text x="8" y="'+(base-20)+'">'+unit+'</text>';
+  svg+='<path stroke="#dae2e6" d="M164 '+base+'H934"/><path d="M164 '+Y(ref)+'H934" stroke="#8196a5" stroke-dasharray="4 4"/>';
+  let path="M164 "+Y(j===1?rows[0][key]:0);
+  rows.forEach(r=>{const h="H"+X(r.end_ms),v="V"+Y(r[key]);path+=j===1?v+h:h+v});
+  svg+='<path d="'+path+'" stroke="'+color+'" stroke-width="2.7" fill="none" stroke-linejoin="round"/>';
+ });
+ if(k===2)svg+='<path stroke="#b06537" stroke-dasharray="6 3" d="M'+X(1500)+' 16V310"/>';
+ chart.innerHTML=svg+'<path id="cursor" d="M0 14V315" stroke="#102e45" stroke-width="1.6"/>';
+ el("jump").replaceChildren();
+ for(const [ms,label] of events[k]){
+  const b=document.createElement("button"); b.textContent=label; b.onclick=()=>show(ms/10-1);el("jump").appendChild(b);
+ }
+ show(events[k][2][0]/10-1);
+}
+topics.forEach((name,k)=>{const b=document.createElement("button");b.textContent=name;b.onclick=()=>select(k);buttons.push(b);el("tabs").appendChild(b)});
+slider.oninput=()=>show(Number(slider.value));
+chart.onclick=e=>{const box=chart.getBoundingClientRect();show(Math.max(0,Math.min(249,Math.round(((e.clientX-box.left)*960/box.width-164)*250/770)-1)))};
+select(2);
+</script>
+</html>

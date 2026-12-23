@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Motor protection | Fault replay</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f6;color:#182e40;font:15px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{margin:24px auto;max-width:1060px;padding:0 18px}h1{margin:3px 0 8px;letter-spacing:-.04em;font-size:clamp(26px,4vw,38px)}
+small{font-weight:700;letter-spacing:.12em;color:#216959}p{margin:4px 0 14px;color:#476174}
+section{padding:18px;background:white;border:1px solid #cedadd;border-radius:14px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.grid div{padding:10px 13px;background:#eef3f6;border-radius:8px;color:#486477;font-size:13px}
+strong{display:block;font-size:clamp(17px,2vw,23px);color:#162f40}
+#latched[data-trip="1"]{color:#b6440d}
+svg{display:block;width:100%;font:14px system-ui;fill:#375268;cursor:crosshair}
+input{width:82%;margin:0 2% 10px 16%;accent-color:#132d43}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+button{font:inherit;font-size:13px;font-weight:600;background:#fff;color:#23536a;border:1px solid #b9cdd5;border-radius:6px;padding:7px 10px;cursor:pointer}
+button:hover,button[aria-pressed=true]{background:#163648;color:white}
+#reading{font-size:14px;margin:0 0 10px;text-align:center}
+#note{background:#e7f4f0;color:#145849;padding:12px 16px;border-radius:8px}
+footer{font-size:13px;color:#486477;margin:12px 0}
+@media(max-width:650px){.grid{grid-template-columns:1fr 1fr}section{padding:10px}.scroll{overflow:auto}.scope{min-width:640px}main{padding:0 10px}}
+</style>
+<main>
+<small>PHASE 04 &nbsp; / &nbsp; C SIMULATION</small>
+<h1>Motor protection replay</h1>
+<p>Compare the first trip with later faults. Select an event or move the slider one sample at a time.</p>
+<section>
+<div class="grid">
+<div>Interval end<strong id="time"></strong></div>
+<div>Latched faults<strong id="latched"></strong></div>
+<div>First to trip<strong id="first"></strong></div>
+<div>Reset button<strong id="reset"></strong></div>
+</div>
+<div class="scroll"><div class="scope">
+<svg id="graph" viewBox="0 0 960 358" role="img" aria-label="Current and voltage traces followed by the two independent timers"></svg>
+<input id="sample" type="range" min="0" value="0" aria-label="Select sample">
+</div></div>
+<div id="reading"></div>
+<nav id="events" aria-label="Jump to event"></nav>
+<div id="note" aria-live="polite"></div>
+</section>
+<footer><a href="demo.html">Three-phase replay</a> · <a href="rotor.html">Rotor replay</a> · <a href="thermal.html">Thermal experiment</a> · OC = overcurrent · UV = undervoltage · All times are simulated. Clearing a latch only changes software state. No motor is connected.</footer>
+</main>
+<script>
+const rows = /*DATA*/[];
+const el = id => document.getElementById(id);
+const names = ["None","OC","UV","OC + UV","Thermal","OC + TH","UV + TH","OC + UV + TH"];
+const slider=el("sample"), graph=el("graph"), count=rows.length;
+if(!count) throw Error("Run python run.py and open thermal.html");
+slider.max=count-1;
+const x = i => 154 + 787*i/count;
+const series=[
+  ["current_ma","Current","12 A pickup",6000,16000,12000,"#1559ab"],
+  ["voltage_mv","Voltage","360 V pickup",330000,420000,360000,"#007763"],
+  ["high_ms","OC timer","100 ms delay",0,110,100,"#1559ab"],
+  ["low_ms","UV timer","200 ms delay",0,220,200,"#007763"]
+];
+let svg="";
+for(let i=0;i<=10;i++){
+  const pos=x(count*i/10);
+  svg+='<path stroke="#d9e4ea" d="M'+pos+' 17V320"/><text x="'+pos+'" y="344" text-anchor="middle">'+(rows[count-1].end_ms*i/10)+'</text>';
+}
+svg+='<text x="10" y="344">Time (ms)</text>';
+series.forEach(([key,label,sub,lo,hi,ref,color],j)=>{
+  const base=79+j*79;
+  const min=Math.min(lo,...rows.map(r=>r[key])), max=Math.max(hi,...rows.map(r=>r[key]));
+  const y=v=>base-56*(v-min)/(max-min);
+  svg+='<text x="10" y="'+(base-31)+'" style="fill:'+color+';font-weight:700">'+label+'</text><text x="10" y="'+(base-10)+'">'+sub+'</text>';
+  svg+='<path d="M154 '+y(ref)+'H941" stroke="#899da9" stroke-dasharray="5 4"/>';
+  // Readings apply over the whole interval. Timer values change at the end.
+  let path="M154 "+y(j<2?rows[0][key]:0);
+  rows.forEach((r,i)=>{const h="H"+x(i+1),v="V"+y(r[key]); path+=j<2?v+h:h+v});
+  svg+='<path d="'+path+'" fill="none" stroke="'+color+'" stroke-width="2.6" stroke-linejoin="round"/>';
+});
+graph.innerHTML=svg+'<path id="cursor" d="M0 12V321" stroke="#152f41" stroke-width="1.6"/>';
+const jumps=[];
+function eventAt(i) {
+  const r=rows[i], p=rows[i-1]||{faults:0, reset:0};
+  if(r.faults!==p.faults){
+    if(!r.faults)return "Reset accepted";
+    if(!p.faults)return names[r.faults]+" trip";
+    return names[r.faults & ~p.faults]+" added";
+  }
+  if(r.reset&&!p.reset&&r.faults)return "Reset rejected";
+  return "";
+}
+function show(i){
+  slider.value=i;
+  const r=rows[i], event=eventAt(i);
+  el("time").textContent=r.end_ms+" ms";
+  el("latched").textContent=names[r.faults];
+  el("latched").dataset.trip=r.tripped;
+  el("first").textContent=names[r.first];
+  el("reset").textContent=r.reset?"Pressed":"Released";
+  el("cursor").setAttribute("transform","translate("+x(i+1)+" 0)");
+  el("reading").textContent=[r.current_ma/1000+" A",r.voltage_mv/1000+" V","OC timer "+r.high_ms+" ms","UV timer "+r.low_ms+" ms"].join("   ·   ");
+  let msg="Each interval updates both timers independently.";
+  if(r.faults)msg="The trip stays latched until a fresh press at or below 10 A and at or above 380 V.";
+  if(r.faults===3)msg=r.first===3?"Both delays expired on the same sample. Both faults share first place.":"Both faults are latched. "+names[r.first]+" reached its delay first.";
+  if(event==="Reset rejected")msg="Reset rejected. Both readings must satisfy the reset limits on the same press.";
+  else if(r.faults&&r.reset&&rows[i-1]?.reset)msg="The button is still held. Release it before requesting another reset.";
+  if(event==="Reset accepted")msg="Reset accepted. Both timers and the first cause are clear.";
+  el("note").textContent=msg;
+  jumps.forEach(([idx,b])=>b.setAttribute("aria-pressed",String(idx===i)));
+}
+rows.forEach((r,i)=>{
+  const e=eventAt(i); if(!e)return;
+  const b=document.createElement("button"); b.textContent=r.end_ms+" ms · "+e;
+  b.onclick=()=>show(i);el("events").appendChild(b);jumps.push([i,b]);
+});
+slider.oninput=()=>show(Number(slider.value));
+graph.onclick=e=>{
+  const box=graph.getBoundingClientRect(), pos=(e.clientX-box.left)*960/box.width;
+  show(Math.max(0,Math.min(count-1,Math.round((pos-154)*count/787)-1)));
+};
+show(rows.findIndex(r=>r.faults===3)>=0?rows.findIndex(r=>r.faults===3):0);
+</script>
+</html>

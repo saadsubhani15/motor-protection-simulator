@@ -1,0 +1,26 @@
+__pycache__/
+replay
+replay.exe
+
+plant
+plant.exe
+
+phase_replay
+phase_replay.exe
+
+simulator
+simulator.exe
+logs/
+
+# Generated replays. Regenerate with python run.py.
+/electrical.html
+/rotor.html
+/thermal.html
+/demo.html
+/electrical.csv
+/rotor.csv
+/thermal.csv
+/phases.csv
+*.pyc
+.DS_Store
+.vscode/

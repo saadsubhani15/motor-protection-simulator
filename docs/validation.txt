@@ -1,0 +1,169 @@
+PASS Normal load
+PASS Exactly 12 A
+PASS 90 ms spike
+PASS 100 ms just above pickup
+PASS Interrupted spikes
+PASS OC stays latched
+PASS Reject above 10 A
+PASS Allow at 10 A
+PASS Held reset
+PASS Release and retrip
+PASS Nominal voltage
+PASS First low sample
+PASS No early UV trip
+PASS UV on sample 20
+PASS Exactly 360 V
+PASS Reset cannot mask UV
+PASS UV timer stays capped
+PASS Recovery alone
+PASS Reject at 379.999 V
+PASS Accept at 380 V
+PASS OC then UV
+PASS UV then OC
+PASS Same tick
+PASS OC interruption leaves UV running
+PASS UV interruption leaves OC running
+PASS UV blocks OC reset
+PASS OC blocks UV reset
+PASS Both clear together
+PASS Rejected press stays consumed
+PASS New episode changes first cause
+PASS Idle stays at ambient
+PASS 8 A stays clear
+PASS 8 A exact curve
+PASS 10 A exact curve
+PASS I squared scaling
+PASS One time constant
+PASS Thermal first with UV and OC later
+PASS UV first stays recorded
+PASS Full heating and cooling curve
+PASS Two thermal trips only
+PASS Cold trip within one tick of closed form
+PASS Threshold crossed on first trip
+PASS Next sample current cut
+PASS Hot reset rejected
+PASS Held reset after cooling
+PASS New press clears latch
+PASS Reset preserves heat
+PASS Warm trip earlier
+PASS Warm trip within one tick
+PASS No overcurrent pickup
+Cold trip 83.18 s | Warm trip 55.12 s from 62.36 C
+Peak absolute temperature error on 21000 replay samples: 0.003066 C
+PASS Same initial current
+PASS No startup nuisance trip
+PASS Reached run threshold
+PASS Settles at 1500 rpm and 8 A
+PASS Startup against continuous solution
+PASS Blocked shaft stays still
+PASS Blocked start at 250 ms
+PASS Disconnect on next interval
+PASS Thermal model active on startup
+PASS Winding cools after trip
+PASS Jam starts from running
+PASS Jam identification and delay
+PASS Jam isolates drive
+PASS UV remains active during start
+PASS Run command blocks reset
+PASS Holding button cannot clear
+PASS New press clears to off
+PASS Fresh start after reset
+PASS Exact lock thresholds
+PASS One rpm above limit
+PASS One mA below limit
+PASS Interrupted lock count
+PASS No early jam
+PASS Sixth jam tick
+PASS Independent OC at speed
+PASS High startup OC retained
+PASS Timeout below run speed
+PASS Speed reached on deadline
+PASS UV and block tie
+PASS Stop clears start timing
+Startup error against continuous solution: 14.76 rpm peak
+Run at 440 ms | Blocked trip at 250 ms | Jam at 1500 ms, trip at 1570 ms
+PASS Balanced supply
+PASS All currents zero
+PASS Total voltage loss is UV
+PASS Low-current gate
+PASS Current gate endpoint
+PASS Voltage imbalance boundary
+PASS Voltage imbalance just above
+PASS Voltage pickup delay
+PASS Brief sag
+PASS Interrupted voltage timer
+PASS Current imbalance boundary
+PASS Current imbalance just above
+PASS Current pickup delay
+PASS Interrupted current timer
+PASS Missing A
+PASS Missing B
+PASS Missing C
+PASS Two missing phases
+PASS Changing phase does not combine times
+PASS Loss threshold inclusive
+PASS Loss threshold plus one
+PASS Transient interruption
+PASS Loss survives disconnect
+PASS OV boundary
+PASS OV pickup delay
+PASS Temporary overvoltage
+PASS Worst line OC
+PASS Balanced UV
+PASS UV and imbalance
+PASS Simultaneous V and I
+PASS OV before imbalance
+PASS No reset with run high
+PASS Reject held reset
+PASS Reset clears loss flags
+PASS Reject OV recovery above 420 V
+PASS OV clears at 420 V
+PASS Reject residual voltage imbalance
+PASS Voltage clears at two percent
+PASS Fault repeats on new run
+PASS Startup and phase loss tie
+PASS CRC reference
+PASS FC03 known request
+PASS FC06 known request
+PASS Initial read
+PASS Read last address
+PASS Wrong unit silent
+PASS Bad CRC ignored
+PASS Truncated request silent
+PASS Unsupported function
+PASS Read crosses range
+PASS Zero count
+PASS Excess count
+PASS Read-only status
+PASS Bad input id
+PASS Bad command
+PASS Write echo
+PASS Supervisor reaches run
+PASS Refuse reset during run
+PASS Stop removes current
+PASS 32-bit tick rollover
+PASS Input 1 cause and timing
+PASS Input 2 cause and timing
+PASS Input 3 cause and timing
+PASS Input 4 cause and timing
+PASS Input 5 cause and timing
+PASS Input 6 cause and timing
+PASS Input 7 cause and timing
+PASS Input 8 cause and timing
+PASS Hot reset rejected
+PASS Cool reset preserves heat
+PASS Shaft blocked before start
+PASS Latch inhibits start
+PASS Trip snapshot
+PASS Time to trip in journal
+PASS Clear keeps capture
+PASS Persistent event record
+PASS Dashboard served
+PASS Control through localhost
+PASS State through localhost
+PASS Event CSV download
+PASS Unknown control rejected
+PASS Clock selection
+PASS Replay assets
+163/163 passed (30 electrical, 20 thermal, 30 rotor, 40 three-phase, 43 live)
+Run python live.py for the live dashboard. Saved replays start at demo.html.

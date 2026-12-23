@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Motor protection | Winding temperature</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f0f4f6;color:#163245;font:15px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1080px;padding:0 22px;margin:24px auto}
+header,.legend,nav,.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.bar{justify-content:space-between}
+small{font-weight:750;letter-spacing:.13em;color:#146958}
+a{color:#135b80;text-underline-offset:3px}
+h1{font-size:clamp(26px,4vw,37px);letter-spacing:-.045em;line-height:1.1;margin:10px 0}
+p{color:#476174;margin:0 0 17px}
+section{padding:20px;background:#fff;border:1px solid #d6e0e6;border-radius:14px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.grid div{background:#eff4f6;padding:10px 14px;border-radius:9px;color:#496578;font-size:13px}
+strong{display:block;font-size:clamp(18px,2.3vw,25px);color:#132f40}
+#state[data-hot="1"]{color:#ac3913}
+.legend{font-size:13px;margin:18px 0 4px;gap:20px}
+label{cursor:pointer}input{accent-color:#0d746d}i{display:inline-block;width:23px;vertical-align:middle;border-top:3px solid #007c73;margin-right:5px}
+svg{display:block;width:100%;cursor:crosshair;font:14px system-ui;fill:#486273;touch-action:pan-y}
+#tick{width:91.2%;margin:0 2% 6px 6.8%}
+nav{gap:6px;margin:12px 0}
+button{border:1px solid #c4d3db;color:#16445f;background:white;font:inherit;font-size:13px;cursor:pointer;padding:7px 10px;border-radius:7px}
+button:hover,button[aria-pressed=true]{background:#17384c;color:white}
+#detail{background:#e7f4f1;color:#10584f;padding:12px 16px;border-radius:8px}
+.bar,footer{font-size:13px;color:#446076;margin-top:13px}
+footer{line-height:1.55}
+@media(max-width:680px){.grid{grid-template-columns:1fr 1fr}main{padding:0 10px}section{padding:10px}.legend{gap:8px}.scroll{overflow:auto}.scope{min-width:620px}}
+</style>
+<main>
+<header><small>PHASE 04 &nbsp; / &nbsp; MOTOR PROTECTION</small><a href="demo.html">Three-phase replay</a><a href="rotor.html">Rotor replay ↗</a><a href="electrical.html">Electrical replay ↗</a></header>
+<h1>Why a warm motor trips sooner</h1>
+<p>Both runs draw 10 A, below the 12 A overcurrent threshold. A thermal trip cuts current for the next interval.</p>
+<section>
+<div class="grid">
+<div>Elapsed time<strong id="time"></strong></div>
+<div>Winding estimate<strong id="temp"></strong></div>
+<div>Interval current<strong id="current"></strong></div>
+<div>Thermal latch<strong id="state"></strong></div>
+</div>
+<div class="legend"><span><i></i>Protected run</span>
+<label><input id="ref8" type="checkbox" checked> <i style="border-color:#4066af;border-top-style:dashed"></i>8 A continuous</label>
+<label><input id="ref10" type="checkbox" checked> <i style="border-color:#a45c24;border-top-style:dashed"></i>10 A without cutoff</label></div>
+<div class="scroll"><div class="scope">
+<svg id="plot" viewBox="0 0 960 303" role="img" aria-label="Estimated temperature in degrees Celsius against seconds. The winding heats, cools after a trip, then heats faster to the limit on a warm restart."></svg>
+<input type="range" id="tick" min="1" max="21000" value="1" aria-label="Sample at 10 millisecond intervals">
+</div></div>
+<nav id="events" aria-label="Choose an event"></nav>
+<div id="detail" aria-live="polite"></div>
+<div class="bar"><span id="button"></span><span id="error"></span><a href="thermal.csv" download>Export all samples (CSV)</a></div>
+</section>
+<footer>Simulated RMS input · 10 ms steps · 25 °C ambient · 60 s time constant. Solid line shows the C simulation. Dashed curves show separate constant-current runs with no cutoff. The error compares the numerical estimate with the exact equation for the same inputs. No physical motor was tested.</footer>
+</main>
+<script>
+const data=/*REPLAY*/null;
+const by=id=>document.getElementById(id), plot=by("plot"), slider=by("tick");
+const X=t=>66+874*t/21000, Y=v=>258-2.12*(v-20);
+const seconds=i=>(i/100).toFixed(2)+" s";
+let svg="";
+for(let t=0;t<=21000;t+=3000){
+  svg+='<path stroke="#e2eaed" d="M'+X(t)+' 20V258"/><text text-anchor="middle" x="'+X(t)+'" y="284">'+t/100+' s</text>';
+}
+for(const v of [25,50,70,100,125]){
+  const col=v===100?"#b43916":v===70?"#536a80":"#dce5e9";
+  svg+='<path stroke="'+col+'" stroke-dasharray="4 4" d="M66 '+Y(v)+'H940"/><text text-anchor="end" x="58" y="'+(Y(v)+5)+'">'+v+' °C</text>';
+}
+svg+='<text x="76" y="'+(Y(100)-6)+'" style="fill:#a53d20">Trip</text><text x="76" y="'+(Y(70)-6)+'">Reset limit</text>';
+for(const j of [2,1,0]){
+  const path="M66 "+Y(25)+data.curves[j].map((v,i)=>"L"+X((i+1)*10).toFixed(2)+" "+Y(v).toFixed(2)).join("");
+  svg+='<path id="line'+j+'" d="'+path+'" fill="none" stroke="'+["#007c73","#4066af","#a45c24"][j]+'" stroke-width="'+(j?2:3)+'" stroke-dasharray="'+(j?"7 5":"none")+'"/>';
+}
+for(const i of [data.cold,data.hot]){
+  svg+='<circle cx="'+X(i)+'" cy="'+Y(100)+'" r="5" fill="#b43916" stroke="white" stroke-width="2"/>';
+}
+plot.innerHTML=svg+'<path id="cursor" d="M0 16V258" stroke="#15354c" stroke-width="1.5"/><circle id="dot" r="5" stroke="#15354c" stroke-width="2" fill="white"/>';
+for(const [id,n] of [["ref8",1],["ref10",2]]){
+  const box=by(id);
+  box.onchange=()=>by("line"+n).style.display=box.checked?"":"none";
+  box.onchange();
+}
+const moments=[
+  [data.cold,"Cold trip","Starting at 25 °C, the winding reaches the trip threshold in "+seconds(data.cold)+". The current falls to zero on the following sample."],
+  [9000,"Too hot","The button was pressed above 70 °C. The thermal latch stays set."],
+  [11500,"Held reset","The winding has cooled below 70 °C. A held button does not count as a fresh press."],
+  [12000,"Reset","A new press clears the latch. The temperature estimate keeps its value."],
+  [12500,"Warm start","The next interval applies 10 A again. The winding is still warmer than ambient."],
+  [data.hot,"Warm trip","The second 10 A run took "+seconds(data.hot-12500)+". Residual heat shortened the time to trip by "+seconds(data.cold-(data.hot-12500))+"."]
+];
+function show(i){
+  const [temp,amps,fault,reset]=data.samples[i-1];
+  slider.value=i;
+  by("time").textContent=seconds(i);
+  by("current").textContent=amps+" A";
+  by("temp").textContent=temp.toFixed(3)+" °C";
+  by("state").textContent=fault?"Tripped":"Clear";
+  by("state").dataset.hot=fault?"1":"0";
+  by("cursor").setAttribute("transform","translate("+X(i)+" 0)");
+  by("dot").setAttribute("cx",X(i));by("dot").setAttribute("cy",Y(temp));
+  by("button").textContent="Reset button "+(reset?"pressed":"released");
+  by("error").textContent="Peak numerical error "+data.error.toFixed(6)+" °C";
+  let msg=amps?"Heating at 10 A. The overcurrent timer stays at zero.":"Cooling at zero current. Heat leaves the winding gradually.";
+  moments.forEach(([n,label,detail,btn])=>{btn.setAttribute("aria-pressed",String(i===n));if(i===n)msg=detail});
+  by("detail").textContent=msg;
+}
+for(const m of moments){
+  const b=document.createElement("button");b.textContent=seconds(m[0])+" · "+m[1];
+  b.onclick=()=>show(m[0]);by("events").appendChild(b);m.push(b);
+}
+slider.oninput=()=>show(Number(slider.value));
+plot.onclick=e=>{const rect=plot.getBoundingClientRect();show(Math.max(1,Math.min(21000,Math.round(((e.clientX-rect.left)*960/rect.width-66)*21000/874))))};
+show(data.hot);
+</script>
+</html>

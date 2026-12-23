@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Motor protection | Three-phase replay</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f0f4f6;color:#163245;font:15px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1090px;margin:22px auto;padding:0 20px}header,nav,.row,footer{display:flex;flex-wrap:wrap;align-items:center;gap:9px}
+header,footer{justify-content:space-between}small{letter-spacing:.14em;font-weight:750;color:#176955}
+h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.04em;margin:10px 0 2px}p{margin:0 0 15px;color:#476174}
+a{color:#126184;text-underline-offset:3px}button{font:inherit;font-size:14px;cursor:pointer;background:white;color:#194059;border:1px solid #b8ccd6;border-radius:8px;padding:8px 14px}
+button[aria-pressed=true],button:hover{background:#14374d;color:white}
+section{padding:18px;margin:14px 0;background:white;border:1px solid #d6e0e6;border-radius:14px}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:9px}
+.grid div{padding:10px 13px;background:#edf3f6;border-radius:8px;color:#456278;font-size:13px}
+strong{display:block;font-size:clamp(18px,2.2vw,23px);color:#132f40}
+#state[data-trip="1"]{color:#ac3913}
+svg{display:block;width:100%;cursor:crosshair;font:14px system-ui;fill:#486273}
+input{width:89%;margin:0 3% 12px 8%;accent-color:#0b725f}
+#note{padding:12px 14px;background:#e6f4f1;color:#155948;border-radius:8px;margin:12px 0 0}
+.row{justify-content:space-between;font-size:14px;color:#476174}footer{font-size:13px;color:#496578}
+@media(max-width:700px){.grid{grid-template-columns:repeat(2,1fr)}main{padding:0 10px}section{padding:10px}.scroll{overflow:auto}.scope{min-width:680px}button{font-size:13px;padding:7px 9px}}
+.grid{grid-template-columns:1fr 1fr 1fr 1fr 1.45fr}
+#cause{font-size:18px;line-height:1.7}
+.key{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:14px 0 0;font-weight:600;font-size:14px}
+.key span{border-left:4px solid;padding-left:8px}
+#state[data-trip="1"]{color:#b34416}
+@media(max-width:720px){.grid{grid-template-columns:1fr 1fr}.grid div:last-child{grid-column:span 2}.key{gap:8px}}
+</style>
+<main>
+<header><small>PHASE 06 &nbsp; / &nbsp; MOTOR PROTECTION</small><nav><a href="rotor.html">Rotor</a> · <a href="thermal.html">Thermal</a> · <a href="electrical.html">Electrical</a></nav></header>
+<h1>Three-phase fault replay</h1>
+<p>Compare six simulated runs. Select a sample to inspect the readings and the first cause of a trip.</p>
+<nav id="tabs" aria-label="Scenarios"></nav>
+<section>
+<div class="grid">
+<div>Interval end<strong id="time"></strong></div>
+<div>Drive state<strong id="state"></strong></div>
+<div>Voltage imbalance<strong id="vp"></strong></div>
+<div>Current imbalance<strong id="ip"></strong></div>
+<div>First to trip<strong id="cause"></strong></div>
+</div>
+<div class="key"><span id="key0" style="color:#2854b2"></span><span id="key1" style="color:#a44815"></span><span id="key2" style="color:#007666"></span></div>
+<div class="scroll"><div class="scope">
+<svg id="chart" viewBox="0 0 960 305" role="img" aria-label="Three source line voltages and three motor currents over one simulated second"></svg>
+<input id="slider" type="range" min="0" max="99" value="0" aria-label="Interval end in 10 millisecond steps">
+</div></div>
+<div class="row"><nav id="jump" aria-label="Jump to event"></nav><span id="readout"></span></div>
+<div id="note" aria-live="polite"></div>
+</section>
+<footer><span>10 ms samples · Lines overlap when readings match. A trip cuts current on the following interval.</span><a href="phases.csv" download>Export all scenarios</a></footer>
+</main>
+<script>
+const data=/*DATA*/null;
+const el=id=>document.getElementById(id),chart=el("chart"),slider=el("slider");
+const names=Object.keys(data), buttons=[], line=["ab","bc","ca"], phase=["a","b","c"];
+const color=["#2854b2","#b95114","#00816c"];
+const messages=[
+ "All voltages are 400 V and each energized phase carries 8 A. The stop command temporarily drops all currents to zero without a phase-loss trip.",
+ "380, 400 and 420 V average 400 V. The worst deviation is 20 V, or 5%. The voltage timer expires after 150 ms.",
+ "10, 8 and 6 A average 8 A. The maximum deviation is 25%. All three readings stay below the 12 A running limit.",
+ "Phase A falls to zero while B and C carry 8 A each. The same phase must remain low for 80 ms. The relay records A before cutting all currents.",
+ "All three voltages rise to 450 V. Their imbalance is zero, but the separate overvoltage timer expires after 120 ms.",
+ "Current imbalance starts at 200 ms and voltage imbalance at 230 ms. Their different delays expire together at 380 ms, so both causes are saved."
+];
+let rows,k,trip;
+const X=ms=>77+854*ms/1000;
+function show(i){
+ const r=rows[i];slider.value=i;
+ el("time").textContent=r.end_ms+" ms";
+ el("state").textContent=["Off","Starting","Running","Tripped"][r.mode];
+ el("state").dataset.trip=r.mode===3?"1":"0";
+ el("vp").textContent=r.v_pct.toFixed(1)+"%";
+ el("ip").textContent=r.powered?r.i_pct.toFixed(1)+"%":"Off";
+ el("cause").textContent=({0:"None",64:"Voltage imbalance",128:"Current imbalance",192:"Both imbalances",256:"Phase A loss",512:"Overvoltage"})[r.first]||"Other";
+ for(let n=0;n<3;n++){
+   el("key"+n).textContent=line[n].toUpperCase()+" "+r[line[n]+"_mv"]/1000+" V   /   "+phase[n].toUpperCase()+" "+r[phase[n]+"_ma"]/1000+" A";
+ }
+ el("cursor").setAttribute("transform","translate("+X(r.end_ms)+" 0)");
+ el("readout").textContent="Timers (ms) · V "+r.v_ms+" · I "+r.i_ms+" · Loss "+r.loss_ms+" · OV "+r.ov_ms;
+ el("note").textContent=messages[k];
+}
+function select(n){
+ k=n; rows=data[names[n]]; trip=rows.findIndex(r=>r.faults);
+ buttons.forEach((b,j)=>b.setAttribute("aria-pressed",String(j===n)));
+ let svg="";
+ for(let t=0;t<=1000;t+=100){
+  svg+='<path stroke="#e1e9ed" d="M'+X(t)+' 15V269"/><text x="'+X(t)+'" y="292" text-anchor="middle">'+t+'</text>';
+ }
+ svg+='<text x="4" y="292">ms</text>';
+ for(const [top,min,max,levels,unit,keys] of [[18,350,460,[360,400,440],"V",line],[159,0,13,[0,4,8,12],"A",phase]]){
+  const Y=v=>top+107*(max-v)/(max-min);
+  for(const v of levels){
+   svg+='<path stroke="#a8b7c2" stroke-dasharray="4 4" d="M77 '+Y(v)+'H931"/><text x="64" y="'+(Y(v)+5)+'" text-anchor="end">'+v+' '+unit+'</text>';
+  }
+  keys.forEach((key,j)=>{
+   const field=key+(unit==="V"?"_mv":"_ma");
+   let path="M77 "+Y(rows[0][field]/1000);
+   for(const r of rows)path+="V"+Y(r[field]/1000)+"H"+X(r.end_ms);
+   svg+='<path d="'+path+'" stroke="'+color[j]+'" stroke-dasharray="'+["none","11 6","3 5"][j]+'" stroke-width="3" fill="none"/>';
+  });
+ }
+ if(trip>=0)svg+='<path d="M'+X(rows[trip].end_ms)+' 10V269" stroke="#b13014" stroke-dasharray="5 3"/>';
+ chart.innerHTML=svg+'<path id="cursor" d="M0 12V269" stroke="#112c41" stroke-width="1.8"/>';
+ el("jump").replaceChildren();
+ const events=trip<0?[[19,"Loaded"],[70,"Stopped"],[90,"Running"]]:[[19,"Before"],[trip-1,"Last clear"],[trip,"Trip"],[trip+1,"Cutoff"],[79,"Reset"],[90,"Restart"]];
+ for(const [idx,label] of events){
+  const b=document.createElement("button");b.textContent=label;b.onclick=()=>show(idx);el("jump").appendChild(b);
+ }
+ show(trip<0?19:trip);
+}
+names.forEach((name,n)=>{const b=document.createElement("button");b.textContent=name;b.onclick=()=>select(n);buttons.push(b);el("tabs").appendChild(b)});
+slider.oninput=()=>show(Number(slider.value));
+chart.onclick=e=>{const box=chart.getBoundingClientRect();show(Math.max(0,Math.min(99,Math.round(((e.clientX-box.left)*960/box.width-77)*100/854)-1)))};
+select(3);
+</script>
+</html>

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Motor protection | Live bench</title>
+<link rel="stylesheet" href="dashboard.css">
+<script defer src="dashboard.js"></script>
+</head>
+<body>
+<header><div><b><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" fill="#92edd2" rx="9"/><path d="M4 17h6l4-9 5 16 3-7h6" stroke="#113c41" stroke-width="2.4" fill="none"/></svg>Motor protection</b><span class="tag">LOCAL SIMULATION</span><a href="/demo.html" target="_blank">Saved replays ↗</a></div></header>
+<main>
+<div class="title"><h1>Live motor bench</h1><div><span id="link">Connecting</span> <span id="clock">0.00 s</span></div></div>
+<div class="layout">
+<aside class="panel">
+<div class="spread"><h2>Drive controls</h2><span id="mode">Off</span></div>
+<div class="pair"><button id="start">▶ Start</button><button id="stop">■ Stop</button></div>
+<label for="which">Simulated disturbance</label>
+<select id="which">
+<option value="1">Shaft jam</option><option value="2">Phase A loss</option><option value="3">Undervoltage · 350 V</option><option value="4">Overvoltage · 450 V</option><option value="5">Voltage imbalance</option><option value="6">Current imbalance</option><option value="7">Overcurrent · 14 A</option><option value="8">Thermal load · 10 A</option>
+</select>
+<div class="pair"><button id="apply">Inject fault</button><button id="clear">Remove</button></div>
+<div class="line">Active input <b id="input">Normal</b></div>
+<div id="tripbox"><span>First cause</span><strong id="cause">None</strong><div id="advice" aria-live="polite">Start the drive to begin.</div></div>
+<button id="reset">Reset latch</button>
+<div class="line">Clock rate<select aria-label="Simulation clock" id="rate"><option value="1">1×</option><option value="10">10×</option></select></div>
+<div id="error" role="alert"></div>
+</aside>
+<section class="panel">
+<div class="spread"><h2>Motor telemetry</h2><div class="switch"><button id="now" aria-pressed="true">Live</button><button id="capture" aria-pressed="false" disabled>Last trip</button></div></div>
+<div id="kpis">
+<div>Speed<strong id="rpm">0</strong>rpm</div><div>Max current<strong id="amps">0.00</strong>A</div><div>Winding<strong id="temp">25.00</strong>°C</div><div>Fault mask<strong id="mask">0</strong>decimal</div>
+</div>
+<canvas id="scope" role="img" aria-label="Shaft speed and highest phase current over the last six simulated seconds"></canvas>
+<div id="info">Waiting for the first sample</div>
+<div class="line"><span id="volts"></span><span id="currents"></span></div>
+</section>
+</div>
+<section class="panel bottom">
+<div class="spread"><div class="switch"><button id="events" aria-pressed="true">Event log</button><button id="frames" aria-pressed="false">Modbus RTU</button></div><a href="/events.csv" download="events.csv">Export CSV ↓</a></div>
+<div id="log"><table><thead><tr><th>Sim time</th><th>Event</th><th>State</th><th>Peak phase</th><th>Winding</th><th>To trip</th></tr></thead><tbody id="body"></tbody></table></div>
+<div id="traffic" hidden><p id="transactions"></p><div id="hex"></div></div>
+</section>
+<footer>Simulation only · 10 ms steps · RTU frames over a local software link · Stop the server with Ctrl+C</footer>
+</main></body></html>

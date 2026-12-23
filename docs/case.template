@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Three-Phase Motor Protection Simulator | Saad Subhani</title>
+<meta name="description" content="A C and Python motor protection simulator with virtual Modbus RTU, fault injection and replayable trip records. Compare simulated startup and jam traces.">
+<meta name="theme-color" content="#0c1017">
+<style>
+:root{color-scheme:dark;--bg:#0c1017;--ink:#f0f3fa;--muted:#b0bed0;--line:#293544;--blue:#91bcff;--mint:#71dec3;--amber:#fac58d;--panel:#131c28;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums}
+header,footer{border-bottom:1px solid var(--line)}
+nav,main,footer div{width:min(1120px,92%);margin:auto}
+nav,footer div,.bar,.ticks,.title{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+nav,footer div{min-height:76px}
+a{color:var(--blue);text-underline-offset:4px}
+.brand{display:flex;align-items:center;gap:11px;font-weight:680;text-decoration:none;color:var(--ink)}
+.brand svg{width:34px;color:var(--blue)}
+nav a:last-child,footer{font-size:14px}
+p{margin:0;color:var(--muted)}h1,h2,h3{line-height:1.1;letter-spacing:-.035em;margin:0}
+h1{font-size:clamp(38px,5.1vw,68px);max-width:810px;letter-spacing:-.046em;margin:15px 0 20px}
+h2{font-size:clamp(23px,3.5vw,34px)}
+h3{font-size:21px;margin:12px 0}
+small,.label{font:600 12px/1.5 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--blue)}
+.hero{display:grid;grid-template-columns:2.45fr 1fr;align-items:end;gap:40px;padding:48px 0 34px}
+.hero p{font-size:clamp(17px,2vw,20px);max-width:710px}
+aside{border-left:1px solid var(--line);padding:6px 0 6px 28px}
+aside b{display:block;font-size:clamp(36px,4vw,54px);font-weight:580;letter-spacing:-.04em;line-height:1.25;color:var(--mint)}
+aside p{font-size:15px!important}
+.instrument{background:linear-gradient(135deg,#141e2c,#0f1722);border:1px solid #324257;border-radius:16px;padding:24px}
+button{cursor:pointer;background:#141d2a;border:1px solid #3d5167;color:var(--muted);border-radius:7px;padding:9px 14px;font:600 14px system-ui}
+button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#0c1e34}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--mint);outline-offset:4px}
+button:hover{border-color:var(--ink)}
+.tabs{display:flex;flex-wrap:wrap;gap:7px}
+#graph svg{display:block;width:100%;height:auto}
+#graph{cursor:crosshair}
+.scroll{overflow-x:auto}
+.scope{min-width:610px}
+input{display:block;accent-color:var(--amber);width:86.1%;margin:1px 5.45% 0 8.45%}
+.ticks{padding:16px 0;border-bottom:1px solid var(--line);font:15px var(--mono)}
+.ticks b{font-size:19px;font-weight:550}
+#explain{color:#d5e1f0;max-width:900px;font-size:16px;margin-top:16px}
+.bar{margin-top:17px}.bar button{color:var(--ink)}
+#status{color:var(--amber)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:42px;margin:36px 0;padding:28px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+section p+p{margin-top:14px}
+#metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin:22px 0 28px}
+#metrics article{border-top:2px solid #365276;padding:15px 0}
+#metrics strong{display:block;font-size:30px;font-weight:620;letter-spacing:-.04em;margin-bottom:7px}
+.note{background:var(--panel);padding:22px;border-radius:10px;margin-bottom:32px}
+.note p{margin-top:10px}
+footer{border-top:1px solid var(--line);border-bottom:0;color:var(--muted)}
+@media(max-width:750px){.hero,.cols,#metrics{grid-template-columns:1fr;gap:17px}.hero{padding-top:26px}aside{border:none;padding:0;display:flex;align-items:center;gap:13px}aside b{font-size:30px}.instrument{padding:13px}.ticks{font-size:13px;display:grid;grid-template-columns:1fr 1fr;gap:11px}.ticks b{font-size:15px}.tabs button{padding:8px;font-size:13px}.cols{margin:24px 0;gap:25px}#metrics article{padding:9px 0}nav,footer div{min-height:64px}#metrics strong{font-size:25px}}
+</style>
+</head>
+<body>
+<header><nav><a class="brand" href="https://saadsubhani15.github.io/"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M7 10h15l7 7-7 7H14l-7-7 7-7M14 24v6M22 10V4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"/><circle cx="14" cy="30" fill="currentColor" r="2"/><circle cx="22" cy="4" fill="currentColor" r="2"/></svg>Saad Subhani</a><a href="https://saadsubhani15.github.io/#projects">← All projects</a></nav></header>
+<main>
+<div class="hero">
+<div><small>Power &amp; controls &nbsp; / &nbsp; C11 · Python · Modbus RTU</small>
+<h1>Three-Phase Motor Protection Simulator</h1>
+<p>A healthy motor and a blocked shaft both drew 40 A at startup in this simulation. I tested how the controller uses speed and elapsed time to tell them apart.</p></div>
+<aside><b>163/163</b><p>Automated checks passed on Windows and Linux.</p></aside>
+</div>
+<section class="instrument" aria-label="Recorded motor simulation">
+<div class="title"><small>Recorded simulation · 10 ms steps</small><div class="tabs"><button id="b0" aria-pressed="false">Normal start</button><button id="b1" aria-pressed="false">Blocked start</button><button id="b2" aria-pressed="true">Running jam</button></div></div>
+<div class="ticks"><span id="time"><b>1,570</b> ms</span><span id="rpm" style="color:var(--mint)"><b>0</b> rpm</span><span id="amps" style="color:var(--blue)"><b>40.00</b> A</span><b id="status">Jam trip</b></div>
+<div class="scroll"><div class="scope">
+<div id="graph"><!--CHART--></div>
+<input type="range" min="0" max="249" value="156" id="slide" aria-label="Replay sample">
+</div></div>
+<div class="bar"><p>Use the slider or arrow keys to inspect each interval.</p><button id="jump">Jump to trip</button></div>
+<p id="explain" aria-live="polite">A brake load appears at 1,500 ms. Speed and current first qualify at 1,520 ms. Six qualifying samples latch the trip at 1,570 ms. The following sample shows zero current.</p>
+</section>
+<section class="cols">
+<div><small>01 &nbsp; / &nbsp; Protection logic</small><h3>When should the drive stop?</h3><p>Applying the running limit of 12 A for 100 ms during startup would interrupt a healthy start. The simulated controller allows a brief inrush while checking whether the rotor accelerates. Once running, it detects a jam after six consecutive samples at or below 150 rpm and at or above 24 A.</p></div>
+<div><small>02 &nbsp; / &nbsp; Fault records</small><h3>What happened before cutoff?</h3><p>The C controller records every cause that trips on the first qualifying tick. Python retains up to six seconds of readings, including the trip sample. The saved trace lets me examine the last 40 A reading even when the live current has already fallen to zero.</p></div>
+</section>
+<section><h2>What the tests showed</h2>
+<div id="metrics">
+<article><strong>250 ms</strong><p>A blocked rotor drew 40 A at zero speed until the startup timer expired. The healthy start reached 1,350 rpm in 440 ms.</p></article>
+<article><strong>83.18 s → 55.12 s</strong><p>At the same 10 A load, residual heat shortened the second run by 28.06 s. The winding model retained its temperature through reset.</p></article>
+<article><strong>21 registers</strong><p>The dashboard uses Modbus RTU frames to poll measurements and send commands. Tests cover CRC errors, invalid addresses and rejected commands.</p></article>
+</div></section>
+<section class="note"><small>My role and validation scope</small>
+<p>I ran the verification suite on Windows and checked the simulated timing and dashboard results. I used AI assistance for implementation and testing. The Linux verification run reproduced all 163 checks.</p>
+<p>The simulator uses synthetic RMS readings, simplified motor dynamics and a software link for RTU frames. The maximum temperature difference of 0.003066 °C against the analytical model measures numerical agreement. Physical motor behaviour, switching times and RS-485 timing remain untested.</p></section>
+</main>
+<footer><div>Saad Subhani · Electrical Engineering<a href="https://saadsubhani15.github.io/#projects">Engineering portfolio ↗</a></div></footer>
+<script>
+const runs=/*RUNS*/[];
+const el=id=>document.getElementById(id);
+const focus=[43,24,156], info=[
+"The current starts at 40 A but falls as the motor accelerates. At 440 ms, speed reaches the 1,350 rpm running threshold. The drive stays on.",
+"The shaft stays at zero speed and the current stays at 40 A. The blocked-start timer expires at 250 ms. The next interval shows the simulated disconnect.",
+el("explain").textContent];
+let choice=2;
+const X=t=>76+775*t/2500;
+function sample(idx){
+ const [ms,rpm,ma,delay,mode,first]=runs[choice][idx];
+ el("slide").value=idx;
+ el("time").innerHTML="<b>"+ms.toLocaleString("en-US")+"</b> ms";
+ el("rpm").innerHTML="<b>"+rpm.toLocaleString("en-US")+"</b> rpm";
+ el("amps").innerHTML="<b>"+(ma/1000).toFixed(2)+"</b> A";
+ el("status").textContent=mode===3?(first===8?"Blocked":"Jam")+" trip":mode===2?"Running":"Starting";
+ el("cursor").setAttribute("transform","translate("+X(ms)+" 0)");
+ el("rpmDot").setAttribute("cy",126-86*rpm/1500);
+ el("ampDot").setAttribute("cy",276-86*ma/40000);
+}
+function choose(n){
+ choice=n;
+ const rows=runs[n];
+ for(let i=0;i<3;i++)el("b"+i).setAttribute("aria-pressed",String(n===i));
+ el("explain").textContent=info[n];
+ el("jump").textContent=n===0?"Jump to running":"Jump to trip";
+ let g='<svg viewBox="0 0 900 321" role="img" aria-label="'+el("b"+n).textContent+' speed and current" fill="#b0bed0" font-size="15">';
+ for(let ms=0;ms<=2500;ms+=500)g+='<path d="M'+X(ms)+' 30V278" stroke="#2b384b"/><text x="'+X(ms)+'" y="307" text-anchor="middle">'+ms+'</text>';
+ g+='<text x="5" y="307">ms</text>';
+ for(const [k,base,max,label,col] of [[1,126,1500,"Shaft speed (rpm)","#71dec3"],[2,276,40000,"Current (A)","#91bcff"]]){
+  g+='<text x="76" y="'+(base-103)+'" fill="'+col+'">'+label+'</text><path d="M76 '+base+'H851" stroke="#40546b"/>';
+  g+='<text x="60" y="'+(base-81)+'" text-anchor="end">'+(k===1?1500:40)+'</text><text x="60" y="'+base+'" text-anchor="end">0</text>';
+  let d="M76 "+(k===1?base:base-86);
+  for(const r of rows){const h="H"+X(r[0]).toFixed(1),v="V"+(base-86*r[k]/max).toFixed(2);d+=k===2?v+h:h+v}
+  g+='<path d="'+d+'" fill="none" stroke="'+col+'" stroke-width="2.7" stroke-linejoin="round"/>';
+ }
+ const point=X(rows[focus[n]][0]);
+ g+='<path d="M'+point+' 32V276" stroke="#fac58d" stroke-dasharray="4 4"/><text x="'+(point+12)+'" y="88" fill="#fac58d">'+["Running · 440 ms","Trip · 250 ms","Trip · 1,570 ms"][n]+'</text>';
+ g+='<g id="cursor"><path d="M0 30V276" stroke="#e2ebf7" stroke-width="1.4"/><circle id="ampDot" r="5" fill="#91bcff" stroke="#fff"/><circle id="rpmDot" r="5" fill="#71dec3" stroke="#fff"/></g></svg>';
+ el("graph").innerHTML=g;sample(focus[n]);
+}
+for(let n=0;n<3;n++)el("b"+n).onclick=()=>choose(n);
+el("slide").oninput=e=>sample(Number(e.target.value));
+el("jump").onclick=()=>sample(focus[choice]);
+el("graph").onclick=e=>{const box=el("graph").getBoundingClientRect();sample(Math.max(0,Math.min(249,Math.round((((e.clientX-box.left)*900/box.width)-76)*250/775)-1)))};
+choose(2);
+</script>
+</body></html>
